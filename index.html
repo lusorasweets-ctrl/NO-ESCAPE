@@ -173,35 +173,19 @@ const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 let last=0,creepy=6,roof=false,tick=0;
 // lobbi: personaj əlləri ilə birlikdə qarşıdan görünür
 let lob=null, lobbyAvatars={}, lobbyMembers={}, lobbyHostUid=null;
-// Lobby üçün ayrıca yumşaq işıq: xəstəxananın qaranlıq atmosferini saxlayır,
-// amma personajların qara geyimdə belə seçilməsini təmin edir.
-const lobbyHem=new T.HemisphereLight(0xb8d5e8,0x34303a,1.05);S.add(lobbyHem);
-const lobbyKey=new T.DirectionalLight(0xd9e8ff,1.25);lobbyKey.position.set(-3,7,5);S.add(lobbyKey);lobbyHem.visible=false;lobbyKey.visible=false;
-function openLobby(){
- // Oyun başlanğıcında P.y müvəqqəti olaraq 20 ola bilər. Əvvəlcə real döşəmə
- // hündürlüyünü tapırıq ki, kamera/personaj xəritədən yuxarıda qalmasın.
- let fy=floor(P.x,P.z,3).y;
- if(fy<-1e8){outer:for(let r=.5;r<=12;r+=.5){for(let a=0;a<Math.PI*2;a+=Math.PI/8){const xx=P.x+Math.cos(a)*r,zz=P.z+Math.sin(a)*r,yy=floor(xx,zz,3).y;if(yy>-1e8){P.x=xx;P.z=zz;fy=yy;break outer}}}}
- if(fy>-1e8)P.y=fy;else if(!Number.isFinite(P.y)||P.y>8)P.y=0;
- const an=yaw+Math.PI;lob={yaw,an,d:4.6,centerX:P.x,centerZ:P.z};
- body.visible=true;body.position.set(P.x,P.y,P.z);body.rotation.set(0,an,0);
- body.traverse(o=>{o.visible=true});for(const g of parts)g.visible=true;fp.visible=false;
- lobbyHem.visible=true;lobbyKey.visible=true;
- if(!body.userData.lobbyLabel){body.add(makeLobbyLabel('SƏN'));body.userData.lobbyLabel=true}
- document.body.classList.add('lobby');$('lobby').hidden=false;syncLobbyAvatars();
- C.position.set(P.x+Math.sin(an)*lob.d,P.y+2.15,P.z+Math.cos(an)*lob.d);C.lookAt(P.x,P.y+.95,P.z);R.render(S,C)
-}
+function openLobby(){const y=floor(P.x,P.z,P.y+.5).y;if(y>-1e8)P.y=y;
+ const an=yaw+Math.PI;lob={yaw,an,d:6,centerX:P.x,centerZ:P.z};if(!body.userData.lobbyLabel){body.add(makeLobbyLabel('SƏN'));body.userData.lobbyLabel=true}document.body.classList.add('lobby');$('lobby').hidden=false;syncLobbyAvatars()}
 function makeLobbyLabel(text){const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.fillStyle='rgba(0,0,0,.72)';x.strokeStyle='#a9d7c3';x.lineWidth=5;x.beginPath();x.roundRect(8,8,496,112,22);x.fill();x.stroke();x.font='bold 42px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#effff7';x.fillText(String(text||'Oyunçu').slice(0,22),256,64);const tex=new T.CanvasTexture(c);const sp=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sp.scale.set(1.65,.42,1);sp.position.y=2.05;return sp}
 function lobbyAvatar(uid){const g=body.clone(true);g.visible=true;g.userData.lobbyUid=uid;g.children.filter(ch=>ch.isSprite).forEach(ch=>g.remove(ch));g.children.forEach(ch=>{ch.visible=true;if(ch.isGroup)ch.rotation.set(0,0,0)});g.add(makeLobbyLabel(onlinePeers?.[uid]?.name||'Survivor-'+String(uid).slice(0,5)));S.add(g);return g}
 function syncLobbyAvatars(){if(!lob)return;const ids=Object.keys(lobbyMembers||{}).filter(id=>lobbyMembers[id]);if(onlineUid&&!ids.includes(onlineUid))ids.unshift(onlineUid);for(const uid of ids){if(uid===onlineUid)continue;if(!lobbyAvatars[uid])lobbyAvatars[uid]=lobbyAvatar(uid);const label=lobbyAvatars[uid].children.find(c=>c.isSprite);if(label&&label.material.map){label.material.map.dispose();label.material.map=makeLobbyLabel(onlinePeers?.[uid]?.name||'Survivor-'+uid.slice(0,5)).material.map}}
  for(const uid of Object.keys(lobbyAvatars))if(!ids.includes(uid)){S.remove(lobbyAvatars[uid]);delete lobbyAvatars[uid]}}
-function lobbyFrame(t){if(!lob)return;const an=lob.an,ids=Object.keys(lobbyMembers||{}).filter(id=>lobbyMembers[id]);if(onlineUid&&!ids.includes(onlineUid))ids.unshift(onlineUid);const host=lobbyHostUid||onlineUid;const ordered=[host,...ids.filter(id=>id!==host)].slice(0,5);const slots={};ordered.forEach((uid,i)=>slots[uid]=i===0?0:(i===1?1:(i===2?-1:(i===3?2:-2))));const spacing=1.35;const rightX=Math.cos(an),rightZ=-Math.sin(an);const setSlot=(g,slot)=>{const off=slot*spacing;g.position.set(lob.centerX+rightX*off,P.y,lob.centerZ+rightZ*off);g.rotation.set(0,an,0);g.visible=true;g.traverse(o=>{o.visible=true})};
- body.visible=true;fp.visible=false;for(const g of parts){g.visible=true;g.rotation.set(0,0,0)}if(parts[2]&&parts[3])parts[2].rotation.z=parts[3].rotation.z=0;if(parts[0])parts[0].rotation.y=Math.sin(t/1900)*.035;setSlot(body,slots[onlineUid]??0);
+function lobbyFrame(t){if(!lob)return;const an=lob.an,ids=Object.keys(lobbyMembers||{}).filter(id=>lobbyMembers[id]);if(onlineUid&&!ids.includes(onlineUid))ids.unshift(onlineUid);const host=lobbyHostUid||onlineUid;const ordered=[host,...ids.filter(id=>id!==host)].slice(0,5);const slots={};ordered.forEach((uid,i)=>slots[uid]=i===0?0:(i===1?1:(i===2?-1:(i===3?2:-2))));const spacing=1.35;const rightX=Math.cos(an),rightZ=-Math.sin(an);const setSlot=(g,slot)=>{const off=slot*spacing;g.position.set(lob.centerX+rightX*off,P.y,lob.centerZ+rightZ*off);g.rotation.set(0,an,0);g.visible=true};
+ body.visible=true;fp.visible=false;for(const g of parts){g.visible=true;g.rotation.set(0,0,0)}parts[2].rotation.z=parts[3].rotation.z=0;parts[0].rotation.y=Math.sin(t/1900)*.035;setSlot(body,slots[onlineUid]??0);
  ordered.filter(uid=>uid!==onlineUid).forEach(uid=>{const g=lobbyAvatars[uid];if(g){setSlot(g,slots[uid]??0);g.children.forEach(ch=>{ch.visible=true;if(ch.isGroup)ch.rotation.set(0,0,0);if(ch.isSprite)ch.position.y=2.05})}});
  C.position.set(lob.centerX+Math.sin(an)*lob.d,P.y+2.0,lob.centerZ+Math.cos(an)*lob.d);C.lookAt(lob.centerX,P.y+.9,lob.centerZ);
- torch.intensity=0;cone.visible=false;rain.visible=false;deathL.color.set(0xdfe6ff);deathL.intensity=1.1;deathL.position.set(lob.centerX+Math.sin(an+.6)*1.4,P.y+2.1,lob.centerZ+Math.cos(an+.6)*1.4);lobbyHem.visible=true;lobbyKey.visible=true;R.render(S,C)}
+ torch.intensity=0;cone.visible=false;rain.visible=false;deathL.color.set(0xdfe6ff);deathL.intensity=1.1;deathL.position.set(lob.centerX+Math.sin(an+.6)*1.4,P.y+2.1,lob.centerZ+Math.cos(an+.6)*1.4);R.render(S,C)}
 $('ready').onclick=()=>{if(!lob)return;yaw=lob.yaw;pit=0;lob=null;for(const g of parts)g.rotation.set(0,0,0);
- deathL.color.set(0xff8a70);deathL.intensity=0;lobbyHem.visible=false;lobbyKey.visible=false;$('lobby').hidden=true;document.body.classList.remove('lobby');playing=true;ac.resume();audio();drone()};
+ deathL.color.set(0xff8a70);deathL.intensity=0;$('lobby').hidden=true;document.body.classList.remove('lobby');playing=true;ac.resume();audio();drone()};
 {const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),d=x.createImageData(128,128);for(let i=0;i<d.data.length;i+=4){d.data[i]=d.data[i+1]=d.data[i+2]=Math.random()*255;d.data[i+3]=255}x.putImageData(d,0,0);$('grain').style.background=`url(${c.toDataURL()})`}
 let bolt=8,flash=0,heart=0;
 function drone(){const g=ac.createGain(),f=ac.createBiquadFilter();g.gain.value=.09;f.type='lowpass';f.frequency.value=220;f.connect(g).connect(master);
